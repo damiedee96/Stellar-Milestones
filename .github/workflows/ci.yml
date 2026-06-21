@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm install --workspaces
+
+      - name: Build shared
+        run: npm run build --workspace=shared
+
+      - name: Lint backend
+        run: |
+          npm run lint --workspace=backend/api-gateway --if-present
+          npm run lint --workspace=backend/auth-service --if-present
+          npm run lint --workspace=backend/project-service --if-present
+          npm run lint --workspace=backend/payment-service --if-present
+
+      - name: Build backend
+        run: |
+          npm run build --workspace=backend/api-gateway
+          npm run build --workspace=backend/auth-service
+          npm run build --workspace=backend/project-service
+          npm run build --workspace=backend/payment-service
+          npm run build --workspace=backend/notification-service
+
+      - name: Build frontend
+        run: npm run build --workspace=frontend
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:4000/api
+          NEXT_PUBLIC_STELLAR_NETWORK: testnet
+
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Build Soroban contracts
+        run: cargo build --release --target wasm32-unknown-unknown
+        working-directory: contracts/escrow
+
+      - name: Test Soroban contracts
+        run: cargo test
+        working-directory: contracts/escrow

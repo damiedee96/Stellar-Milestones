@@ -1,0 +1,108 @@
+version: '3.9'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: stellar_milestones
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/project-service/src/db/migrations/001_initial.sql:/docker-entrypoint-initdb.d/001_initial.sql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api-gateway:
+    build: ./backend/api-gateway
+    restart: unless-stopped
+    ports:
+      - '4000:4000'
+    env_file: .env
+    environment:
+      AUTH_SERVICE_URL: http://auth-service:4001
+      PROJECT_SERVICE_URL: http://project-service:4002
+      PAYMENT_SERVICE_URL: http://payment-service:4003
+      NOTIFICATION_SERVICE_URL: http://notification-service:4004
+    depends_on:
+      - auth-service
+      - project-service
+
+  auth-service:
+    build: ./backend/auth-service
+    restart: unless-stopped
+    ports:
+      - '4001:4001'
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://postgres:password@postgres:5432/stellar_milestones
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  project-service:
+    build: ./backend/project-service
+    restart: unless-stopped
+    ports:
+      - '4002:4002'
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://postgres:password@postgres:5432/stellar_milestones
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  payment-service:
+    build: ./backend/payment-service
+    restart: unless-stopped
+    ports:
+      - '4003:4003'
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://postgres:password@postgres:5432/stellar_milestones
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  notification-service:
+    build: ./backend/notification-service
+    restart: unless-stopped
+    ports:
+      - '4004:4004'
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://postgres:password@postgres:5432/stellar_milestones
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - '3000:3000'
+    env_file: .env
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:4000/api
+    depends_on:
+      - api-gateway
+
+volumes:
+  postgres_data:

@@ -1,0 +1,30 @@
+{
+  "name": "stellar-milestones",
+  "version": "0.1.0",
+  "description": "Blockchain-powered project execution and payment coordination system on Stellar",
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "backend/*",
+    "shared"
+  ],
+  "scripts": {
+    "install:all": "npm install --workspaces",
+    "dev": "concurrently \"npm run dev:frontend\" \"npm run dev:backend\"",
+    "dev:frontend": "npm run dev --workspace=frontend",
+    "dev:backend": "concurrently \"npm run dev --workspace=backend/api-gateway\" \"npm run dev --workspace=backend/auth-service\" \"npm run dev --workspace=backend/project-service\" \"npm run dev --workspace=backend/payment-service\" \"npm run dev --workspace=backend/notification-service\"",
+    "build": "npm run build --workspaces",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "migrate": "npm run migrate --workspace=backend/project-service",
+    "migrate:fresh": "npm run migrate:fresh --workspace=backend/project-service",
+    "seed": "npm run seed --workspace=backend/project-service"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  }
+}
